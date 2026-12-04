@@ -1,0 +1,9 @@
+waving 69 88 95 12 30
+jumping 58 88 95 12 30
+waiting 70 88 95 12 30
+running 83 88 95 12 30
+review 83 88 95 12 30
+idle 145 88 95 12 30
+running-left 57 88 95 12 30
+running-right 57 88 95 12 30
+failed 101 88 95 12 30
