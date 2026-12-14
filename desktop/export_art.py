@@ -49,17 +49,23 @@ def export(preview, target):
     icon.save(target / "xiaoba.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
     catalog = []
     for name, motion in data["motions"].items():
-        samples = motion["samples"][::2]
-        sheet = Image.new("RGBA", (width * 12, math.ceil(len(samples) / 12) * height))
+        samples = motion["samples"]
+        unique = {}
+        indices = []
         for i, (patch, x, y, offset) in enumerate(samples):
             frame = Image.new("RGBA", (width, height))
             frame.paste(tiles[motion["base"]], (0, offset))
             if patch >= 0:
                 frame.paste(tiles[patch], (x, y + offset))
-            frame = body_motion(frame, motion, data, i * data["step"] * 2)
-            sheet.paste(frame, (i % 12 * width, i // 12 * height))
+            frame = body_motion(frame, motion, data, i * data["step"])
+            indices.append(unique.setdefault(frame.tobytes(), len(unique)))
+        sheet = Image.new("RGBA", (width * 12, math.ceil(len(unique) / 12) * height))
+        for pixels, index in unique.items():
+            frame = Image.frombytes("RGBA", (width, height), pixels)
+            sheet.paste(frame, (index % 12 * width, index // 12 * height))
         sheet.save(target / (name + ".png"), optimize=True)
-        catalog.append(f"{name} {len(samples)} {width} {height} 12 {data['step'] * 2}")
+        catalog.append(f"{name} {len(samples)} {width} {height} 12 {data['step']} "
+                       + ",".join(map(str, indices)))
     (target / "animations.txt").write_text("\n".join(catalog) + "\n", encoding="ascii")
 
 

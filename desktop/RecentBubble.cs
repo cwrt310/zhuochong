@@ -15,14 +15,16 @@ namespace XiaobaDesktop
         private readonly StackPanel list = new StackPanel();
         private readonly DispatcherTimer refresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         private readonly Action<string> open;
+        private readonly Action<string> markRead;
         private string displayed;
         private bool reading, closed;
-        private DateTime inboxStamp;
+        private DateTime inboxStamp, historyStamp;
 
-        internal RecentBubble(Window owner, Action<string> openMessage)
+        internal RecentBubble(Window owner, Action<string> openMessage, Action<string> markMessageRead, Action allUnread)
         {
             open = openMessage;
-            Owner = owner; Title = "小巴 · 最近消息"; Width = 250;
+            markRead = markMessageRead;
+            Owner = owner; Title = "小巴 · 未读消息"; Width = 250;
             SizeToContent = SizeToContent.Height; WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent;
             Topmost = true; ShowInTaskbar = false; ShowActivated = false;
@@ -31,13 +33,14 @@ namespace XiaobaDesktop
             var close = ActionButton("收起", Close);
             DockPanel.SetDock(close, Dock.Right);
             header.Children.Add(close);
-            header.Children.Add(new TextBlock { Text = "最近消息", FontWeight = FontWeights.SemiBold,
+            header.Children.Add(new TextBlock { Text = "未读消息", FontWeight = FontWeights.SemiBold,
                 FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
             stack.Children.Add(header);
             stack.Children.Add(list);
-            var search = ActionButton("搜索全部消息", delegate { open(null); });
-            search.HorizontalAlignment = HorizontalAlignment.Left;
-            stack.Children.Add(search);
+            var footer = new StackPanel { Orientation = Orientation.Horizontal };
+            footer.Children.Add(ActionButton("全部未读", allUnread));
+            footer.Children.Add(ActionButton("搜索全部消息", delegate { open(null); }));
+            stack.Children.Add(footer);
             Foreground = Brushes.MidnightBlue;
             Content = new Border { Child = stack, Background = Brushes.White,
                 BorderBrush = Brushes.LightSteelBlue, BorderThickness = new Thickness(1),
@@ -63,20 +66,22 @@ namespace XiaobaDesktop
             try
             {
                 var stamp = Directory.GetLastWriteTimeUtc(Messages.Inbox);
-                if (displayed != null && stamp == inboxStamp) return;
+                var archiveStamp = Directory.GetLastWriteTimeUtc(Messages.History);
+                if (displayed != null && stamp == inboxStamp && archiveStamp == historyStamp) return;
                 var items = await Task.Run(() => Messages.Recent(3));
                 if (closed) return;
                 string ids = String.Join("/", items.Select(e => e.Id));
                 inboxStamp = stamp;
+                historyStamp = archiveStamp;
                 if (displayed == ids) return;
                 displayed = ids;
                 list.Children.Clear();
-                if (items.Count == 0) list.Children.Add(new TextBlock { Text = "还没有收到消息",
+                if (items.Count == 0) list.Children.Add(new TextBlock { Text = "暂无未读消息",
                     Foreground = Brushes.SlateGray, Margin = new Thickness(4,10,4,10) });
                 foreach (var entry in items)
                 {
                     var row = new StackPanel();
-                    row.Children.Add(new TextBlock { Text = entry.Source + " · " + entry.ReceivedUtc.ToLocalTime().ToString("MM-dd HH:mm"),
+                    row.Children.Add(new TextBlock { Text = entry.Notice.Status + " · " + entry.Source + " · " + entry.ReceivedUtc.ToLocalTime().ToString("MM-dd HH:mm"),
                         FontSize = 11, Foreground = Brushes.SlateGray, TextTrimming = TextTrimming.CharacterEllipsis });
                     row.Children.Add(new TextBlock { Text = entry.Title, TextTrimming = TextTrimming.CharacterEllipsis,
                         FontWeight = FontWeights.SemiBold, Foreground = Brushes.MidnightBlue });
@@ -85,7 +90,13 @@ namespace XiaobaDesktop
                     AutomationProperties.SetName(button, entry.ToString());
                     button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                     button.Padding = new Thickness(4,6,4,6);
-                    list.Children.Add(button);
+                    var line = new DockPanel();
+                    var acknowledge = ActionButton("已读", delegate { markRead(entry.Id); UpdateList(); });
+                    AutomationProperties.SetName(acknowledge, "标为已读 · " + entry.Title);
+                    DockPanel.SetDock(acknowledge, Dock.Right);
+                    line.Children.Add(acknowledge);
+                    line.Children.Add(button);
+                    list.Children.Add(line);
                 }
             }
             catch (IOException) { displayed = null; }

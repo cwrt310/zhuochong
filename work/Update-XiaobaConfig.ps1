@@ -6,9 +6,17 @@ function Update-XiaobaConfig {
     $codeLines = New-Object 'System.Collections.Generic.List[int]'
     $comments = @{}
     $multiline = ''
+    $depth = 0
+    $continued = @{}
     for ($lineIndex = 0; $lineIndex -lt $lines.Count; $lineIndex++) {
         $line = $lines[$lineIndex]
-        if (!$multiline) { $codeLines.Add($lineIndex) }
+        if (!$multiline -and !$depth) {
+            # Escapes can alias a plain desktop key/table. Refuse ambiguous edits.
+            if ($line -cmatch '^\s*(?:\[\s*\[?\s*)?"[^"]*\\[uU]') {
+                throw 'Unsupported escaped TOML key; configuration was not changed.'
+            }
+            $codeLines.Add($lineIndex)
+        }
         for ($i = 0; $i -lt $line.Length;) {
             if ($multiline) {
                 if ($multiline -eq '"""' -and $line[$i] -eq '\') { $i += 2; continue }
@@ -22,6 +30,12 @@ function Update-XiaobaConfig {
             }
             $character = $line[$i]
             if ($character -eq '#') { $comments[$lineIndex] = $line.Substring($i); break }
+            if ($character -eq '[') { $depth++; $i++; continue }
+            if ($character -eq ']') {
+                $depth--
+                if ($depth -lt 0) { throw 'Unbalanced TOML brackets; configuration was not changed.' }
+                $i++; continue
+            }
             if ($character -eq '"' -or $character -eq "'") {
                 $quote = [string]$character
                 if ($i + 2 -lt $line.Length -and $line.Substring($i, 3) -eq ($quote * 3)) {
@@ -29,15 +43,19 @@ function Update-XiaobaConfig {
                     $i += 3
                 } else {
                     $i++
+                    $closed = $false
                     while ($i -lt $line.Length) {
                         if ($quote -eq '"' -and $line[$i] -eq '\') { $i += 2; continue }
-                        if ([string]$line[$i] -eq $quote) { $i++; break }
+                        if ([string]$line[$i] -eq $quote) { $closed = $true; $i++; break }
                         $i++
                     }
+                    if (!$closed) { throw 'Unterminated TOML string; configuration was not changed.' }
                 }
             } else { $i++ }
         }
+        if ($depth) { $continued[$lineIndex] = $true }
     }
+    if ($depth) { throw 'Unbalanced TOML brackets; configuration was not changed.' }
     if ($multiline) { throw 'Unterminated multiline TOML string; configuration was not changed.' }
 
     $headers = @($codeLines | Where-Object { $lines[$_] -match '^\s*\[' })
@@ -70,6 +88,7 @@ function Update-XiaobaConfig {
         $replacement = $entry[0] + ' = ' + $entry[1]
         if ($settingLines.Count -eq 1) {
             $index = $settingLines[0]
+            if ($continued[$index]) { throw ('Unsupported multiline desktop setting: ' + $entry[0]) }
             $value = ($lines[$index] -split '=', 2)[1]
             if ($value.Contains('"""') -or $value.Contains("'" * 3)) {
                 throw ('Unsupported multiline desktop setting: ' + $entry[0])

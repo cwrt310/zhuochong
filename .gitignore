@@ -1,2 +1,6 @@
 __pycache__/
 *.py[cod]
+/outputs/xiaoba/dec-motion/
+/outputs/xiaoba/desktop/
+/dist/
+/xiaoba-runtime-*/

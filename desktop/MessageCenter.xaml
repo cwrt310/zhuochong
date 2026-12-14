@@ -7,7 +7,7 @@
     <RowDefinition Height="Auto"/>
   </Grid.RowDefinitions>
   <Grid Margin="18,14,18,14">
-    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="155"/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="126"/><ColumnDefinition Width="114"/></Grid.ColumnDefinitions>
     <Grid Margin="0,0,12,0">
       <TextBox x:Name="Query" Padding="10,6" VerticalContentAlignment="Center"
                AutomationProperties.Name="搜索消息" BorderBrush="#AAB9D3"/>
@@ -19,6 +19,12 @@
       </TextBlock>
     </Grid>
     <ComboBox Grid.Column="1" x:Name="Sources" AutomationProperties.Name="按来源筛选" Padding="8,6"/>
+    <ComboBox Grid.Column="2" x:Name="Mode" AutomationProperties.Name="按状态筛选" Margin="8,0,0,0"
+              SelectedIndex="0" Padding="6,6">
+      <ComboBoxItem Content="全部消息"/>
+      <ComboBoxItem Content="只看未读"/>
+      <ComboBoxItem Content="任务失败"/>
+    </ComboBox>
   </Grid>
   <Grid Grid.Row="1">
     <Grid.ColumnDefinitions><ColumnDefinition Width="0.95*"/><ColumnDefinition Width="1.25*"/></Grid.ColumnDefinitions>
@@ -26,7 +32,10 @@
              BorderThickness="0,1,1,1" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
       <ListBox.ItemTemplate><DataTemplate>
         <StackPanel Margin="10,7,6,7">
-          <TextBlock Text="{Binding Source}" Foreground="#475D8C" FontSize="12" TextTrimming="CharacterEllipsis"/>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" Foreground="#2959B8" FontSize="11" Margin="4,0,0,0"/>
+            <TextBlock Text="{Binding Source}" Foreground="#475D8C" FontSize="12" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Margin="0,2" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="{Binding Received}" Foreground="#56647A" FontSize="11"/>
         </StackPanel>
@@ -34,12 +43,20 @@
     </ListBox>
     <Grid Grid.Column="1" Background="White">
       <Grid x:Name="Detail" Margin="20">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock x:Name="Metadata" FontSize="12" TextWrapping="Wrap" Foreground="#475D8C"/>
-        <TextBlock x:Name="Headline" Grid.Row="1" Margin="0,8,0,12" FontWeight="SemiBold" FontSize="19" TextWrapping="Wrap"/>
-        <TextBox x:Name="Body" Grid.Row="2" AutomationProperties.Name="消息正文" IsReadOnly="True" BorderThickness="0"
-                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="0" Background="Transparent"/>
-        <Button x:Name="BackToSource" Grid.Row="3" HorizontalAlignment="Left" Padding="10,4" Margin="0,8,0,0" Content="回到来源" Visibility="Collapsed"/>
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <ScrollViewer x:Name="Reading" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <TextBlock x:Name="Metadata" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Foreground="#475D8C"/>
+            <TextBlock x:Name="Headline" Margin="0,6,0,8" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap"
+                       LineStackingStrategy="BlockLineHeight" LineHeight="25" MaxHeight="50" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <TextBox x:Name="Body" AutomationProperties.Name="消息正文" IsReadOnly="True" BorderThickness="0"
+                     TextWrapping="Wrap" VerticalScrollBarVisibility="Disabled" Padding="0" Background="Transparent"/>
+          </StackPanel>
+        </ScrollViewer>
+        <Button x:Name="BackToSource" Grid.Row="1" HorizontalAlignment="Left" Padding="10,4" Margin="0,8,0,0" Visibility="Collapsed">
+          <TextBlock x:Name="Destination" Text="回到来源" TextTrimming="CharacterEllipsis"/>
+        </Button>
       </Grid>
       <TextBlock x:Name="Empty" Margin="22" HorizontalAlignment="Center" VerticalAlignment="Center"
                  TextWrapping="Wrap" Foreground="#56647A"/>

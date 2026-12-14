@@ -96,6 +96,37 @@ class InstallTests(unittest.TestCase):
     def test_relative_codex_home(self):
         self.check('[desktop]\n', relative=True)
 
+    def test_nested_arrays_are_not_sections(self):
+        value = '[desktop]\nmatrix = [\n  [1, 2], # ]\n  [3, 4],\n]\nselected-avatar-id = "codex"\navatar-overlay-pet-visible = false\n'
+        self.assertEqual(self.check(value)['desktop']['matrix'], [[1, 2], [3, 4]])
+
+    def test_escape_and_unbalanced_input_fail_closed(self):
+        for s, msg in [(r'["de\u0073ktop"]', 'Unsupported escaped TOML'),
+                       ('[desktop]\ntable = [', 'Unbalanced TOML')]:
+            self.config.write_bytes(s.encode())
+            self.install(success=False, error=msg)
+            self.assertEqual(self.config.read_bytes(), s.encode())
+            self.assertFalse((self.home / 'pets').exists())
+
+    def test_truncated_atlas_keeps_old_install(self):
+        old = self.home / 'pets/xiaoba/spritesheet.webp'
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b'previous')
+        (self.package / 'xiaoba/native/spritesheet.webp').write_bytes(b'')
+        self.install(success=False, error='Unexpected sprite checksum')
+        self.assertEqual(old.read_bytes(), b'previous')
+        self.assertFalse(self.config.exists())
+
+    def test_partial_swap_rolls_back_sprite(self):
+        old = self.home / 'pets/xiaoba/spritesheet.webp'
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b'previous')
+        (old.parent / 'pet.json').mkdir()
+        self.install(success=False, error='Move')
+        self.assertEqual(old.read_bytes(), b'previous')
+        self.assertFalse(self.config.exists())
+        self.assertFalse(list(old.parent.glob('*.tmp')))
+
     def test_rejects_duplicate_table_before_copying(self):
         original = b'[desktop]\n[desktop]\n'
         self.config.write_bytes(original)
